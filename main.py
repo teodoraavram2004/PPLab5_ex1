@@ -1,6 +1,5 @@
 import sys, os
 from PyQt5.QtWidgets import QWidget, QApplication, QFileDialog, QMessageBox, QLineEdit, QPushButton, QVBoxLayout, QLabel
-from PyQt5.uic import loadUi
 from multiprocessing import Queue
 from datetime import datetime
 
@@ -11,24 +10,28 @@ class HTMLConverter(QWidget):
         super().__init__()
         self.queue = queue
         self.file_path = None
+        self.output_file = None  # va stoca fișierul HTML generat
 
         self.setWindowTitle("Upload Text to HTML")
-        self.setGeometry(300, 300, 500, 150)
+        self.setGeometry(300, 300, 500, 200)
 
         self.label = QLabel("Select a text file to convert:")
         self.path_line_edit = QLineEdit()
         self.browse_btn = QPushButton("Browse")
         self.upload_btn = QPushButton("Upload & Convert")
+        self.send_btn = QPushButton("Send to C program")
 
         layout = QVBoxLayout()
         layout.addWidget(self.label)
         layout.addWidget(self.path_line_edit)
         layout.addWidget(self.browse_btn)
         layout.addWidget(self.upload_btn)
+        layout.addWidget(self.send_btn)
         self.setLayout(layout)
 
         self.browse_btn.clicked.connect(self.browse)
         self.upload_btn.clicked.connect(self.upload_file)
+        self.send_btn.clicked.connect(self.send_to_c)
 
     def browse(self):
         options = QFileDialog.Options()
@@ -64,10 +67,19 @@ class HTMLConverter(QWidget):
             return
         output_file = f"output_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
         if self.text_to_html(self.file_path, output_file):
+            self.output_file = output_file  # salvăm fișierul pentru trimitere
             QMessageBox.information(self, "Success", f"Fisier HTML creat: {output_file}")
             self.path_line_edit.clear()
         else:
             QMessageBox.warning(self, "Error", "Fisierul este gol!")
+
+    def send_to_c(self):
+        if not self.output_file or not os.path.exists(self.output_file):
+            QMessageBox.warning(self, "Error", "Nu exista fisier HTML de trimis!")
+            return
+
+        self.queue.put(self.output_file)
+        QMessageBox.information(self, "Sent", f"Fisierul {self.output_file} a fost trimis catre C program.")
 
 if __name__ == '__main__':
     q = Queue()
